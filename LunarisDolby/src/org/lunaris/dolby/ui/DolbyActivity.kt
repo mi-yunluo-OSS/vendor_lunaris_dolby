@@ -107,8 +107,7 @@ class DolbyActivity : ComponentActivity() {
             DolbyTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.surface
                 ) {
                     DolbyNavHost(
                         dolbyViewModel = dolbyViewModel,

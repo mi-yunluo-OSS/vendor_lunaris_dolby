@@ -22,7 +22,12 @@ import kotlinx.coroutines.flow.asStateFlow
 class DolbyRepository(private val context: Context) : AutoCloseable {
 
     private val audioManager = context.getSystemService(AudioManager::class.java)
-    private var dolbyEffect = createDolbyEffect()
+    // yunluo: one effect per process. Each extra AudioEffect on session 0 is a separate handle and only the
+    // first gets control, so the UI/service copies were silently ignored and DAP stayed disabled.
+    init { synchronized(effectLock) { refCount++ } }
+
+    private val dolbyEffect: DolbyAudioEffect
+        get() = synchronized(effectLock) { sharedEffect ?: createDolbyEffect().also { sharedEffect = it } }
     
     private val defaultPrefs = context.getSharedPreferences("dolby_prefs", Context.MODE_PRIVATE)
     private val presetsPrefs = context.getSharedPreferences(DolbyConstants.PREF_FILE_PRESETS, Context.MODE_PRIVATE)
@@ -59,8 +64,10 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
         try {
             if (!dolbyEffect.hasControl()) {
                 DolbyConstants.dlog(TAG, "Lost audio effect control, recreating")
-                dolbyEffect.release()
-                dolbyEffect = createDolbyEffect()
+                synchronized(effectLock) {
+                    sharedEffect?.release()
+                    sharedEffect = createDolbyEffect()
+                }
                 restoreSavedProfileIfNeeded()
             }
         } catch (e: Exception) {
@@ -122,7 +129,7 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
 
     fun applySavedState() {
     checkEffect()
-        val enabled = defaultPrefs.getBoolean(DolbyConstants.PREF_ENABLE, false)
+        val enabled = defaultPrefs.getBoolean(DolbyConstants.PREF_ENABLE, true) // yunluo: on by default like stock MiSound
         dolbyEffect.dsOn = enabled
         if (enabled) {
             restoreSavedProfileIfNeeded()
@@ -898,7 +905,12 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
             DolbyConstants.dlog(TAG, "Releasing repository resources")
             isReleased = true
             try {
-                dolbyEffect.release()
+                synchronized(effectLock) {
+                    if (--refCount == 0) {
+                        sharedEffect?.release()
+                        sharedEffect = null
+                    }
+                }
             } catch (e: Exception) {
                 DolbyConstants.dlog(TAG, "Error releasing effect: ${e.message}")
             }
@@ -912,6 +924,10 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
     companion object {
         private const val TAG = "DolbyRepository"
         private const val EFFECT_PRIORITY = 100
+
+        private val effectLock = Any()
+        private var sharedEffect: DolbyAudioEffect? = null
+        private var refCount = 0
         
         private const val BASS_GAIN_MULTIPLIER = 1.4f
         private const val MID_GAIN_MULTIPLIER = 1.3f

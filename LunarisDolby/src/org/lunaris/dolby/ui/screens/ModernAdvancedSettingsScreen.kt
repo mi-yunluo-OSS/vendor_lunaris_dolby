@@ -3,23 +3,23 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
-
 package org.lunaris.dolby.ui.screens
 
 import androidx.compose.animation.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import org.lunaris.dolby.R
@@ -31,22 +31,31 @@ import org.lunaris.dolby.ui.viewmodel.DolbyViewModel
 @Composable
 fun ModernAdvancedSettingsScreen(
     viewModel: DolbyViewModel,
-    navController: NavController,
-    bottomPadding: Dp = 0.dp,
+    navController: NavController
 ) {
     val uiState by viewModel.uiState.collectAsState()
-
-    val listState = rememberLazyListState()
-    val showTitle by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+    val currentRoute by navController.currentBackStackEntryFlow.collectAsState(null)
+    
+    val layoutDirection = LocalLayoutDirection.current
+    val cutoutInsets = WindowInsets.displayCutout.asPaddingValues()
 
     Scaffold(
         topBar = {
-            DolbyTopAppBar(
-                title = stringResource(R.string.dolby_category_adv_settings),
-                showTitle = showTitle || uiState !is DolbyUiState.Success,
+            TopAppBar(
+                title = { 
+                    Text(
+                        stringResource(R.string.dolby_category_adv_settings),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    ) 
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent
+                )
             )
         },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MaterialTheme.colorScheme.surfaceContainer
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
         when (val state = uiState) {
@@ -63,10 +72,8 @@ fun ModernAdvancedSettingsScreen(
             is DolbyUiState.Success -> {
                 ModernAdvancedSettingsContent(
                     state = state,
-                    listState = listState,
                     viewModel = viewModel,
                     navController = navController,
-                    bottomPadding = bottomPadding,
                     modifier = Modifier.padding(paddingValues)
                 )
             }
@@ -103,26 +110,15 @@ fun ModernAdvancedSettingsScreen(
 @Composable
 private fun ModernAdvancedSettingsContent(
     state: DolbyUiState.Success,
-    listState: LazyListState,
     viewModel: DolbyViewModel,
     navController: NavController,
-    bottomPadding: Dp,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        state = listState,
-        contentPadding = PaddingValues(
-            start = 20.dp, top = 12.dp, end = 20.dp, bottom = 12.dp + bottomPadding,
-        ),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item {
-            DolbyPageHeading(
-                title = stringResource(R.string.dolby_category_adv_settings),
-                subtitle = stringResource(R.string.dolby_advanced_summary),
-            )
-        }
         if (state.settings.enabled) {
             item {
                 ModernSettingsCard(
@@ -314,13 +310,38 @@ private fun ModernAdvancedSettingsContent(
                     }
                 }
             }
-        } else {
+        } else if (state.settings.currentProfile == 0 && state.settings.enabled) {
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = stringResource(R.string.dolby_adv_settings_footer),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                }
+            }
+        } else if (!state.settings.enabled) {
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp),
@@ -343,5 +364,8 @@ private fun ModernAdvancedSettingsContent(
             }
         }
         
+        item {
+            Spacer(modifier = Modifier.height(70.dp))
+        }
     }
 }

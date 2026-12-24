@@ -23,9 +23,5 @@ allow hal_dms_default vendor_data_file:file { create_file_perms unlink };
 binder_call(hal_dms_default, hal_audio_default)
 binder_call(hal_dms_default, platform_app)
 
-allow hal_dms_default property_socket:sock_file write;
-unix_socket_connect(hal_dms_default, property, init)
-get_prop(hal_dms_default, vendor_audio_prop)
-set_prop(hal_dms_default, vendor_audio_prop)
 
 allow hal_dms_default mediacodec:binder call;
